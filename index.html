@@ -101,6 +101,7 @@ tbody tr:hover{background:var(--surface-2)}
 .methods li{margin-bottom:6px}
 footer{margin-top:18px;font-size:12px;color:var(--text-muted)}
 .leaflet-container{font-family:inherit}
+.leaflet-control-layers{font-family:"IBM Plex Sans Arabic",sans-serif;direction:rtl;text-align:right;font-size:12.5px}
 .leaflet-tooltip{font-family:"IBM Plex Sans Arabic",sans-serif;direction:rtl;text-align:right}
 </style>
 </head>
@@ -276,13 +277,26 @@ function renderAlerts(){
 }
 
 // ---------- map ----------
-let map, tiles, markers = {};
+let map, tiles, layerCtl, useSat = false, markers = {};
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 function setTiles(){
   if(!map) return;
-  if(tiles) map.removeLayer(tiles);
+  if(tiles) tiles.forEach(t=>map.removeLayer(t));
+  if(layerCtl) map.removeControl(layerCtl);
   const dark = document.documentElement.getAttribute("data-theme")==="dark";
-  tiles = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark?"dark_all":"light_all"}/{z}/{x}/{y}{r}.png`,
-    {attribution:'&copy; OpenStreetMap &copy; CARTO', subdomains:"abcd", maxZoom:12}).addTo(map);
+  const att = "Tiles &copy; Esri";
+  const canvas = L.layerGroup([
+    L.tileLayer(ESRI+`Canvas/World_${dark?"Dark":"Light"}_Gray_Base/MapServer/tile/{z}/{y}/{x}`, {attribution:att+" — Esri, HERE, Garmin, OpenStreetMap", maxZoom:16}),
+    L.tileLayer(ESRI+`Canvas/World_${dark?"Dark":"Light"}_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, {maxZoom:16})
+  ]);
+  const sat = L.layerGroup([
+    L.tileLayer(ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}", {attribution:att+" — Source: Esri, Maxar, Earthstar Geographics", maxZoom:18}),
+    L.tileLayer(ESRI+"Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom:18})
+  ]);
+  (useSat?sat:canvas).addTo(map);
+  tiles = [canvas, sat];
+  layerCtl = L.control.layers({"خريطة": canvas, "قمر صناعي": sat}, null, {position:"topleft", collapsed:false}).addTo(map);
+  map.off("baselayerchange").on("baselayerchange", e => { useSat = (e.layer===sat); });
 }
 function renderMap(fit=true){
   if(!map){
